@@ -1,5 +1,5 @@
 'use strict';
-const $=s=>document.querySelector(s), app=$('#app'), names=['Welcome','Daily Receipts Livestream','Menu','Owned Assets & Replacements','Loans','Financials','Customer Receipts','Employees & Payroll','Annual Tax Preparation','Business History','Share This App','PLASS Apps','About Me','Inventory','Employee Schedules','Menu & Sales Analysis','Vendor Invoices & Journal','Output Images','Output Videos'];
+const $=s=>document.querySelector(s), app=$('#app'), names=['Welcome','Daily Receipts Livestream','Menu','Owned Assets & Replacements','Loans','Financials','Customer Receipts','Employees & Payroll','Annual Tax Preparation','Business History','Share This App','PLASS Apps','About Me','Inventory','Employee Schedules','Menu & Sales Analysis','Vendor Invoices & Journal','Image Reports','Video Reports'];
 const PUBLIC_URL='https://mabaya8825.github.io/plass-restaurant-simulator/';
 let deferredInstall;
 if(typeof window.addEventListener==='function')window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e});
