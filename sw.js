@@ -1,5 +1,5 @@
-const CACHE='plass-restaurant-v6-menu-icon';
-const SHELL=['./','index.html','app.js','manifest.json','restaurant.jpg','icon.svg'];
+const CACHE='plass-restaurant-v7-animated-floor';
+const SHELL=['./','index.html','app.js','restaurant-floor.js','manifest.json','restaurant.jpg','icon.svg'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(a=>Promise.all(a.filter(k=>k.startsWith('plass-restaurant-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==self.location.origin)return;
