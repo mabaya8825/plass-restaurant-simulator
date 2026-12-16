@@ -186,7 +186,7 @@ else if(page===15){
 }
 else {html=heading('About Me','Part of the PLASS Apps ecosystem.')+'<section class="card"><h2>Michelle Abaya</h2><p>PLASS — Personal Learning and Story Studio</p><p>Sustainable Abundance · Affordable Ownership · Unlimited Generation</p></section><p>This simulated business uses synthetic transactions, assets, and accounting entries for education and exploration. No real customers or business finances are represented.</p>'}
 if(activePage!==page)return;app.innerHTML=html+'<footer>PLASS · Fictional business simulation · Pacific time</footer>';
-$('#enter')?.addEventListener('click',()=>go(1));$('#history')?.addEventListener('click',()=>go(6));$('#copy')?.addEventListener('click',()=>navigator.clipboard.writeText(PUBLIC_URL));
+$('#enter')?.addEventListener('click',()=>{willowPage=0;go(2)});$('#history')?.addEventListener('click',()=>go(6));$('#copy')?.addEventListener('click',()=>navigator.clipboard.writeText(PUBLIC_URL));
 $('#openPublic')?.addEventListener('click',()=>window.open(PUBLIC_URL,'_blank','noopener'));
 $('#openManager')?.addEventListener('click',()=>window.open('https://mabaya8825.github.io/plass-app-manager/','_blank','noopener'));
 $('#installApp')?.addEventListener('click',async()=>{if(deferredInstall){await deferredInstall.prompt();deferredInstall=null}else if($('#installHint'))$('#installHint').textContent='Use your browser menu: Install app or Add to home screen.'});
