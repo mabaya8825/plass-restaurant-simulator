@@ -126,7 +126,16 @@ function showItem(){
   const h=top(),nav=el('div',undefined,'row rm-folderbar');
   nav.append(button('‹ Folder contents',showTOC),button('Table of Contents',openRoot));h.append(nav);
   h.append(el('h2',stack.length>1?stack.slice(1).map(x=>x.name).join(' / '):title(),'rm-path'));
-  h.append(el('p',f.name,'rm-filename'));
+  const pager=el('div',undefined,'rm-pager');
+  const move=n=>{if(!current)return;current.index=Math.max(0,Math.min(files.length-1,n));showItem()};
+  for(const [label,n,disabled] of [['First',0,index===0],['Previous',index-1,index===0],['Next',index+1,index===files.length-1],['Last',files.length-1,index===files.length-1]]){
+    const b=button(label,()=>move(n));b.disabled=disabled;pager.append(b);
+  }
+  h.append(el('p',(index+1).toLocaleString()+' / '+files.length.toLocaleString(),'rm-count'),pager);
+  const form=el('form',undefined,'rm-jump'),input=el('input');
+  input.type='number';input.min='1';input.max=String(files.length);input.step='1';input.required=true;input.value=String(index+1);input.setAttribute('aria-label','Go to '+unit()+' number');
+  const go=el('button','Go to');go.type='submit';
+  form.append(input,go);form.onsubmit=e=>{e.preventDefault();if(input.reportValidity())move(Number(input.value)-1)};h.append(form);
   const stage=el('div',undefined,'rm-stage');
   const exit=button('Exit full screen',closeFull,'rm-exit');exit.hidden=true;
   let mediaNode;
@@ -139,21 +148,12 @@ function showItem(){
     video.onerror=()=>{if(!video.isConnected)return;const iframe=el('iframe');iframe.title=f.name;iframe.src=preview(f);iframe.allowFullscreen=true;iframe.allow='autoplay; fullscreen';video.replaceWith(iframe)};
     mediaNode=video;
   }
-  stage.append(mediaNode,exit);h.append(stage);
+  stage.append(mediaNode,exit);h.append(stage,el('p',f.name,'rm-filename'));
   const actions=el('div',undefined,'rm-actions');
   actions.append(button('Full Screen Landscape',()=>full(stage),'primary'));
   const link=el('a','Download this '+unit());link.href=download(f);link.target='_blank';link.rel='noopener noreferrer';actions.append(link);
   h.append(actions);
-  const pager=el('div',undefined,'rm-pager');
-  const move=n=>{if(!current)return;current.index=Math.max(0,Math.min(files.length-1,n));showItem()};
-  for(const [label,n,disabled] of [['First',0,index===0],['Previous',index-1,index===0],['Next',index+1,index===files.length-1],['Last',files.length-1,index===files.length-1]]){
-    const b=button(label,()=>move(n));b.disabled=disabled;pager.append(b);
-  }
-  h.append(el('p',(index+1).toLocaleString()+' / '+files.length.toLocaleString(),'rm-count'),pager);
-  const form=el('form',undefined,'rm-jump'),input=el('input');
-  input.type='number';input.min='1';input.max=String(files.length);input.step='1';input.required=true;input.value=String(index+1);input.setAttribute('aria-label','Go to '+unit()+' number');
-  const go=el('button','Go to');go.type='submit';
-  form.append(input,go);form.onsubmit=e=>{e.preventDefault();if(input.reportValidity())move(Number(input.value)-1)};h.append(form);
+
 }
 window.restaurantMedia={start,dispose};
 })();
