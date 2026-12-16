@@ -64,7 +64,7 @@ function start(kind,host){
   current={kind,host,stack:[],files:[],index:0,controller:null};
   openRoot();
 }
-const title=()=>current.kind==='images'?'Output Images':'Output Videos';
+const title=()=>current.kind==='images'?'Image Reports':'Video Reports';
 const unit=()=>current.kind==='images'?'image':'video';
 function top(){
   const h=current.host; h.querySelectorAll('video').forEach(v=>{v.pause();v.removeAttribute('src');v.load()}); h.replaceChildren(el('h1',title()));
