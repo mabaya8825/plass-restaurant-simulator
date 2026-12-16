@@ -1,0 +1,5 @@
+{
+ "id":"./","name":"PLASS Restaurant Simulator","short_name":"PLASS Restaurant","start_url":"./","scope":"./","display":"standalone",
+ "background_color":"#f6f8f5","theme_color":"#487365","description":"Explore a fictional upscale restaurant: receipts, employees, assets, payroll, loans and financial history.",
+ "icons":[{"src":"icon-192.jpg","sizes":"192x192","type":"image/jpeg","purpose":"any"},{"src":"icon-512.jpg","sizes":"512x512","type":"image/jpeg","purpose":"any"}]
+}
