@@ -21,6 +21,12 @@ vm.runInContext(fs.readFileSync(path.join(__dirname,'app.js'),'utf8'),context);
   assert(app.innerHTML.includes(usd(annual.w)));assert(app.innerHTML.includes(usd(annual.t)));assert(app.innerHTML.includes(usd(annual.w+annual.t)));
   await run("employeeStatement=false;render()",'Daily time & earnings');
   await run("page=6;day='2025-04-01';mode='customer';render()",'Served by');
+  assert(app.innerHTML.includes('Daily transaction counts'));assert(app.innerHTML.includes('Typical day'));
+  const april=await vm.runInContext("(async()=>{let m=await month('2025-04-01'),rows=transactionMonthRows(m,'2025-04');return {n:rows.length,customer:sum(rows,'customer'),vendor:sum(rows,'vendor'),expectedCustomer:m.receipts.length,expectedVendor:m.bills.length,complete:rows.every(r=>r.complete)}})()",context);
+  assert.equal(april.n,30);assert.equal(april.customer,april.expectedCustomer);assert.equal(april.vendor,april.expectedVendor);assert(april.complete);
+  const current=await vm.runInContext("(async()=>{let oldToday=today,oldNow=now;today='2026-12-15';now='2026-12-15T16:00:00';let m=await month(today),rows=transactionMonthRows(m,'2026-12'),result={n:rows.length,completed:rows.filter(r=>r.complete).length,visible:rows.filter(r=>r.visible).length,total:sum(rows,'customer'),expected:m.receipts.filter(r=>r.paid_at<=now).length,future:rows.filter(r=>!r.visible).every(r=>r.customer===0&&r.vendor===0)};today=oldToday;now=oldNow;return result})()",context);
+  assert.equal(current.n,31);assert.equal(current.completed,14);assert.equal(current.visible,15);assert.equal(current.total,current.expected);assert(current.future);
+
   await run('page=8;render()','Year-end worksheet');
   await run('page=13;render()','Closing inventory');
   await run('page=2;render()','Save menu image');assert(!app.innerHTML.includes('Units sold'));assert(app.innerHTML.includes('Starters &amp; Sides'));
