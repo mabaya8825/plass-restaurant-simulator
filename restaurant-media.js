@@ -4,6 +4,45 @@
 const KEY = "AIzaSyB_5iIYNSE_L2Px30wCWXcxBnab06_MHv4";
 const ROOT = '1jIKZjDOnRcRdcDmBKKhfBrLQw5vxJaN9';
 const FOLDER = 'application/vnd.google-apps.folder';
+const REPORT_SHEET = '1vEcly_XIKNPRcivFVeBgopVcBxtU36iQhoe6BIXIlWM';
+const DEFAULT_REPORTS = {"image":[["Annual Financial Report","Annual Financial Reports","Year-by-year financial statements and operating results."],["menu items","Menu Item Performance","Monthly sales and performance reports for individual menu items."],["payroll","Employee Payroll & Earnings","Employee-level payroll records and earnings over time."],["receipts","Customer Receipts","Itemized customer transactions, including sales, taxes and tips."]],"video":[["menu items","Menu Item Performance Videos","Animated reports showing individual menu item performance over time."],["payroll","Employee Payroll & Earnings Videos","Chronological video reports of individual employees' payroll and earnings."],["receipts","Customer Receipt Videos","Chronological video presentations of itemized customer receipts."]]};
+const reportKey=s=>String(s||'').trim().replace(/\s*\/\s*/g,'/').toLowerCase();
+const titleCase=s=>s===s.toLowerCase()?s.replace(/(^|\s)[a-z]/g,c=>c.toUpperCase()):s;
+function descriptionMap(rows){
+  const map=new Map();
+  for(const row of rows||[]){
+    if(!row?.[0]||reportKey(row[0])==='folder name')continue;
+    map.set(reportKey(row[0]),{title:String(row[1]||'').trim(),description:String(row[2]||'').trim()});
+  }
+  return map;
+}
+let reportCallback=0;
+function gvizReports(tab){
+  return new Promise((resolve,reject)=>{
+    const name='plassReportRows'+(++reportCallback);
+    const script=document.createElement('script');
+    let timer;
+    const finish=(error,value)=>{clearTimeout(timer);script.remove();delete window[name];error?reject(error):resolve(value)};
+    window[name]=data=>{if(data?.status!=='ok'||!data.table)return finish(Error('Report sheet unavailable'));finish(null,(data.table.rows||[]).map(row=>(row.c||[]).map(cell=>cell?.v??'')))};
+    script.onerror=()=>finish(Error('Report sheet unavailable'));
+    script.src='https://docs.google.com/spreadsheets/d/'+REPORT_SHEET+'/gviz/tq?'+new URLSearchParams({sheet:tab,headers:'1',range:'A:C',tqx:'out:json;responseHandler:'+name,t:Date.now().toString()});
+    timer=setTimeout(()=>finish(Error('Report sheet timed out')),4000);
+    document.head.append(script);
+  });
+}
+async function loadDescriptions(kind){
+  const tab=kind==='images'?'image':'video';
+  try{return descriptionMap(await gvizReports(tab))}
+  catch{return descriptionMap(DEFAULT_REPORTS[tab])}
+}
+function folderDescription(stack){
+  const folder=stack.at(-1);
+  const path=stack.slice(1).map(f=>f.name).join('/');
+  const entry=current.descriptions?.get(reportKey(path))||current.descriptions?.get(reportKey(folder.name));
+  return {title:entry?.title||titleCase(folder.name),description:entry?.description||''};
+}
+function folderPath(stack){return stack.slice(1).map((_,i)=>folderDescription(stack.slice(0,i+2)).title).join(' / ')}
+
 const API = 'https://www.googleapis.com/drive/v3/files';
 const sort = new Intl.Collator('en', {numeric:true,sensitivity:'base'});
 let session = 0, current = null, expanded = null;
@@ -80,7 +119,8 @@ async function openRoot(){
   if(!current)return; const run=++session,signal=cancelRequest();
   current.stack=[];status('Checking Google Drive…');
   try{
-    const all=await list({id:ROOT},signal);if(!valid(run))return;
+    const [all,descriptions]=await Promise.all([list({id:ROOT},signal),loadDescriptions(current.kind)]);if(!valid(run))return;
+    current.descriptions=descriptions;
     const target=all.find(f=>f.mimeType===FOLDER&&f.name.trim().toLowerCase()==='output '+current.kind);
     if(!target){status('The '+title().toLowerCase()+' folder is not available yet. Refresh after Google Drive finishes syncing.',openRoot);return}
     openFolder([target]);
@@ -102,7 +142,7 @@ function folderBar(h,stack){
   if(stack.length>1)bar.append(button('‹ Back',()=>openFolder(stack.slice(0,-1))));
   if(stack.length>1)bar.append(button('Table of Contents',openRoot));bar.append(button('Refresh folders',stack.length===1?openRoot:()=>openFolder(stack)));
   h.append(bar);
-  if(stack.length>1)h.append(el('h2',stack.slice(1).map(x=>x.name).join(' / '),'rm-path'));
+  if(stack.length>1)h.append(el('h2',folderPath(stack),'rm-path'));
 }
 function showTOC(){
   if(!current)return;
@@ -112,7 +152,9 @@ function showTOC(){
   const rows=el('div',undefined,'rm-toc');
   for(const folder of folders){
     const b=button(undefined,()=>openFolder([...stack,folder]),'rm-folder');
-    b.append(el('span',folder.name),el('span','›','rm-arrow'));rows.append(b);
+    const info=folderDescription([...stack,folder]),copy=el('div',undefined,'rm-folder-copy');
+    copy.append(el('strong',info.title));if(info.description)copy.append(el('span',info.description,'rm-folder-description'));
+    b.append(copy,el('span','›','rm-arrow'));rows.append(b);
   }
   if(files.length){
     const b=button(undefined,()=>{current.index=0;showItem()},'rm-folder');
@@ -128,7 +170,7 @@ function showItem(){
   if(current.items.some(f=>f.mimeType===FOLDER)){
     const nav=el('div',undefined,'row rm-folderbar');
     nav.append(button('‹ Folder contents',showTOC),button('Table of Contents',openRoot),button('Refresh folders',()=>openFolder(stack)));h.append(nav);
-    if(stack.length>1)h.append(el('h2',stack.slice(1).map(x=>x.name).join(' / '),'rm-path'));
+    if(stack.length>1)h.append(el('h2',folderPath(stack),'rm-path'));
   }else folderBar(h,stack);
   const pager=el('div',undefined,'rm-pager');
   const move=n=>{if(!current)return;current.index=Math.max(0,Math.min(files.length-1,n));showItem()};
