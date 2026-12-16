@@ -1,4 +1,4 @@
-const CACHE='plass-restaurant-v7-animated-floor';
+const CACHE='plass-restaurant-v8-single-receipt-hours';
 const SHELL=['./','index.html','app.js','restaurant-floor.js','manifest.json','restaurant.jpg','icon.svg'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(a=>Promise.all(a.filter(k=>k.startsWith('plass-restaurant-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
