@@ -26,7 +26,7 @@ jobs:
       - name: Assemble static PWA
         run: |
           mkdir -p site
-          cp index.html app.js manifest.json sw.js restaurant.jpg icon-192.jpg icon-512.jpg site/
+          cp index.html app.js manifest.json sw.js restaurant.jpg icon-192.jpg icon-512.jpg icon.svg site/
           cp -r data site/data
           touch site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
