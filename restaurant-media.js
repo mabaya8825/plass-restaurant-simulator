@@ -93,7 +93,8 @@ async function openFolder(stack){
   try{
     const items=await list(stack.at(-1),signal);if(!valid(run))return;
     current.items=items;current.files=items.filter(f=>f.mimeType!==FOLDER&&typeMatch(f,current.kind));current.index=0;
-    showTOC();
+    if(current.files.length&&!items.some(f=>f.mimeType===FOLDER))showItem();
+    else showTOC();
   }catch(e){if(valid(run)&&e.name!=='AbortError'){const h=top();folderBar(h,stack);h.append(el('p',e.message,'notice'))}}
 }
 function folderBar(h,stack){
@@ -123,9 +124,12 @@ function showTOC(){
 function showItem(){
   if(!current?.files.length)return;
   closeFull();const {files,index,stack}=current,f=files[index],kind=current.kind;
-  const h=top(),nav=el('div',undefined,'row rm-folderbar');
-  nav.append(button('‹ Folder contents',showTOC),button('Table of Contents',openRoot));h.append(nav);
-  h.append(el('h2',stack.length>1?stack.slice(1).map(x=>x.name).join(' / '):title(),'rm-path'));
+  const h=top();
+  if(current.items.some(f=>f.mimeType===FOLDER)){
+    const nav=el('div',undefined,'row rm-folderbar');
+    nav.append(button('‹ Folder contents',showTOC),button('Table of Contents',openRoot),button('Refresh folders',()=>openFolder(stack)));h.append(nav);
+    if(stack.length>1)h.append(el('h2',stack.slice(1).map(x=>x.name).join(' / '),'rm-path'));
+  }else folderBar(h,stack);
   const pager=el('div',undefined,'rm-pager');
   const move=n=>{if(!current)return;current.index=Math.max(0,Math.min(files.length-1,n));showItem()};
   for(const [label,n,disabled] of [['First',0,index===0],['Previous',index-1,index===0],['Next',index+1,index===files.length-1],['Last',files.length-1,index===files.length-1]]){
