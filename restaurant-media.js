@@ -6,6 +6,16 @@ const ROOT = '1jIKZjDOnRcRdcDmBKKhfBrLQw5vxJaN9';
 const FOLDER = 'application/vnd.google-apps.folder';
 const REPORT_SHEET = '1vEcly_XIKNPRcivFVeBgopVcBxtU36iQhoe6BIXIlWM';
 const DEFAULT_REPORTS = {"image":[["Annual Financial Report","Annual Financial Reports","Year-by-year financial statements and operating results."],["menu items","Menu Item Performance","Monthly sales and performance reports for individual menu items."],["payroll","Employee Payroll & Earnings","Employee-level payroll records and earnings over time."],["receipts","Customer Receipts","Itemized customer transactions, including sales, taxes and tips."]],"video":[["menu items","Menu Item Performance Videos","Animated reports showing individual menu item performance over time."],["payroll","Employee Payroll & Earnings Videos","Chronological video reports of individual employees' payroll and earnings."],["receipts","Customer Receipt Videos","Chronological video presentations of itemized customer receipts."]]};
+const PDF_REPORTS = [
+  ['Annual Financial Report','Annual Financial Reports','Year-by-year financial statements and operating results, including revenue, expenses and profitability.'],
+  ['Annual Tax Preparation','Annual Tax Preparation Reports','Annual simulated business tax records and supporting accounting summaries.'],
+  ['Employee Schedule Crew Groups','Employee Scheduling & Crew Assignments','Historical employee work schedules organized by crew groups, workdays and shift assignments.'],
+  ['receipts','Customer Receipt Archive','Itemized customer transactions and their associated sales, taxes and tips.'],
+  ['payroll','Employee Payroll & Earnings','Historical employee payroll and earnings records.'],
+  ['menu items','Menu Item Performance','Historical sales and performance reports for menu items.'],
+  ['Annual Loan','Annual Loan Reports','Historical loan activity and repayment records.'],
+  ['Annual Asset','Annual Asset Reports','Historical asset ownership and replacement records.']
+];
 const reportKey=s=>String(s||'').trim().replace(/\s*\/\s*/g,'/').toLowerCase();
 const titleCase=s=>s===s.toLowerCase()?s.replace(/(^|\s)[a-z]/g,c=>c.toUpperCase()):s;
 function descriptionMap(rows){
@@ -31,6 +41,7 @@ function gvizReports(tab){
   });
 }
 async function loadDescriptions(kind){
+  if(kind==='pdfs')return descriptionMap(PDF_REPORTS);
   const tab=kind==='images'?'image':'video';
   try{return descriptionMap(await gvizReports(tab))}
   catch{return descriptionMap(DEFAULT_REPORTS[tab])}
@@ -52,11 +63,11 @@ const el = (tag, text, cls) => {
 };
 function button(text, onClick, cls) {const b=el('button',text,cls);b.type='button';b.onclick=onClick;return b}
 const fileOrder=(a,b)=>sort.compare(a.name,b.name)||a.id.localeCompare(b.id);
-const typeMatch=(f,kind)=>kind==='images'?(f.mimeType?.startsWith('image/')||/\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(f.name)):(f.mimeType?.startsWith('video/')||/\.(mp4|webm|mov|m4v|avi|mkv)$/i.test(f.name));
+const typeMatch=(f,kind)=>kind==='pdfs'?(f.mimeType==='application/pdf'||/\.pdf$/i.test(f.name)):kind==='images'?(f.mimeType?.startsWith('image/')||/\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(f.name)):(f.mimeType?.startsWith('video/')||/\.(mp4|webm|mov|m4v|avi|mkv)$/i.test(f.name));
 async function list(folder, signal){
   let token,files=[];
   do {
-    const q=new URLSearchParams({key:KEY,q:"'"+folder.id+"' in parents and trashed = false",pageSize:'1000',fields:'nextPageToken,files(id,name,mimeType,resourceKey,modifiedTime)',orderBy:'name'});
+    const q=new URLSearchParams({key:KEY,q:"'"+folder.id+"' in parents and trashed = false",pageSize:'1000',fields:'nextPageToken,files(id,name,mimeType,resourceKey,modifiedTime,size)',orderBy:'name'});
     if(token)q.set('pageToken',token);
     const headers=folder.resourceKey?{'X-Goog-Drive-Resource-Keys':folder.id+'/'+folder.resourceKey}:{};
     let r;
@@ -82,6 +93,7 @@ function closeFull(){
   stage.querySelector('.rm-exit')?.setAttribute('hidden','');
   try{screen.orientation?.unlock?.()}catch{}
   if(document.fullscreenElement===stage)document.exitFullscreen?.().catch(()=>{});
+  if(stage.classList.contains('rm-pdf-stage'))stage.remove();
 }
 document.addEventListener('fullscreenchange',()=>{if(expanded&&!document.fullscreenElement&&expanded.dataset.native==='yes')closeFull()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&expanded)closeFull()});
@@ -103,8 +115,8 @@ function start(kind,host){
   current={kind,host,stack:[],files:[],index:0,controller:null};
   openRoot();
 }
-const title=()=>current.kind==='images'?'Image Reports':'Video Reports';
-const unit=()=>current.kind==='images'?'image':'video';
+const title=()=>current.kind==='pdfs'?'PDF Reports':current.kind==='images'?'Image Reports':'Video Reports';
+const unit=()=>current.kind==='pdfs'?'PDF':current.kind==='images'?'image':'video';
 function top(){
   const h=current.host; h.querySelectorAll('video').forEach(v=>{v.pause();v.removeAttribute('src');v.load()}); h.replaceChildren(el('h1',title()));
   return h;
@@ -133,7 +145,8 @@ async function openFolder(stack){
   try{
     const items=await list(stack.at(-1),signal);if(!valid(run))return;
     current.items=items;current.files=items.filter(f=>f.mimeType!==FOLDER&&typeMatch(f,current.kind));current.index=0;
-    if(current.files.length&&!items.some(f=>f.mimeType===FOLDER))showItem();
+    if(current.kind==='pdfs')showPDFs();
+    else if(current.files.length&&!items.some(f=>f.mimeType===FOLDER))showItem();
     else showTOC();
   }catch(e){if(valid(run)&&e.name!=='AbortError'){const h=top();folderBar(h,stack);h.append(el('p',e.message,'notice'))}}
 }
@@ -161,6 +174,62 @@ function showTOC(){
     b.append(el('span','View '+files.length.toLocaleString()+' '+unit()+(files.length===1?'':'s')),el('span','›','rm-arrow'));rows.append(b);
   }
   if(!folders.length&&!files.length)h.append(el('p','No '+unit()+' files yet. Refresh after the upload finishes.','muted'));
+  else h.append(rows);
+}
+function pdfInfo(f,stack){
+  const basename=f.name.replace(/\.pdf$/i,'');
+  const path=stack.slice(1).map(x=>x.name).concat(basename).join('/');
+  const map=current.descriptions;
+  const direct=map?.get(reportKey(path))||map?.get(reportKey(basename));
+  if(direct)return direct;
+  const parent=stack.slice(1).reverse().map(x=>map?.get(reportKey(x.name))).find(Boolean);
+  if(parent)return {title:parent.title+' — '+titleCase(basename),description:parent.description};
+  const receipt=/\breceipts?\b/i.test(basename);
+  if(receipt)return {title:titleCase(basename),description:'Historical itemized customer receipts, including sales, taxes and tips.'};
+  return {title:titleCase(basename.replace(/[_-]+/g,' ')),description:'Landscape report from the PLASS Restaurant Simulator.'};
+}
+function pdfSize(bytes){
+  const n=Number(bytes);
+  if(!Number.isFinite(n)||n<=0)return '';
+  if(n>=1073741824)return (n/1073741824).toFixed(1)+' GB';
+  if(n>=1048576)return (n/1048576).toFixed(1)+' MB';
+  return Math.max(1,Math.round(n/1024))+' KB';
+}
+function pdfLink(f,label,url,cls){
+  const link=el('a',label,cls);link.href=url;link.target='_blank';link.rel='noopener noreferrer';return link;
+}
+function openPDF(f,info){
+  closeFull();
+  if(!current||current.kind!=='pdfs')return;
+  const stage=el('div',undefined,'rm-stage rm-pdf-stage');
+  const frame=el('iframe');frame.title=info.title;frame.allowFullscreen=true;frame.allow='fullscreen';frame.src=preview(f);
+  const exit=button('Exit full screen',closeFull,'rm-exit');exit.hidden=true;
+  const direct=pdfLink(f,'Open in Drive','https://drive.google.com/file/d/'+encodeURIComponent(f.id)+'/view'+(f.resourceKey?'?resourcekey='+encodeURIComponent(f.resourceKey):''),'rm-pdf-direct');
+  stage.append(frame,direct,exit);current.host.append(stage);full(stage);
+}
+function showPDFs(){
+  if(!current)return;
+  closeFull();const {stack,items,files}=current;
+  const h=top();folderBar(h,stack);
+  const folders=items.filter(f=>f.mimeType===FOLDER),rows=el('div',undefined,'rm-toc');
+  for(const folder of folders){
+    const b=button(undefined,()=>openFolder([...stack,folder]),'rm-folder');
+    const info=folderDescription([...stack,folder]),copy=el('div',undefined,'rm-folder-copy');
+    copy.append(el('strong',info.title));if(info.description)copy.append(el('span',info.description,'rm-folder-description'));
+    b.append(copy,el('span','›','rm-arrow'));rows.append(b);
+  }
+  for(const f of files){
+    const info=pdfInfo(f,stack),card=el('article',undefined,'rm-pdf-card'),cover=el('div',undefined,'rm-pdf-cover');
+    const mark=el('span','PDF','rm-pdf-mark');mark.setAttribute('aria-hidden','true');
+    cover.append(mark,el('span','PLASS Restaurant Simulator','rm-pdf-brand'));
+    const body=el('div',undefined,'rm-pdf-body');
+    body.append(el('h2',info.title),el('p',info.description),el('small',['Landscape PDF',pdfSize(f.size)].filter(Boolean).join(' · ')));
+    if(Number(f.size)>=10*1048576)body.append(el('p','Large file — opened only on request.','rm-pdf-size-note'));
+    const actions=el('div',undefined,'rm-pdf-actions');
+    actions.append(button('Full Screen Landscape',()=>openPDF(f,info),'primary'),pdfLink(f,'Download PDF',download(f)));
+    body.append(actions);card.append(cover,body);rows.append(card);
+  }
+  if(!folders.length&&!files.length)h.append(el('p','No PDF reports yet. Refresh after the upload finishes.','muted'));
   else h.append(rows);
 }
 function showItem(){
