@@ -113,9 +113,9 @@ async function full(stage){
 function start(kind,host){
   dispose();
   current={kind,host,stack:[],files:[],index:0,controller:null};
-  openRoot();
+  if(kind==='lectures')showLectures();else openRoot();
 }
-const title=()=>current.kind==='pdfs'?'PDF Reports':current.kind==='images'?'Image Reports':'Video Reports';
+const title=()=>current.kind==='lectures'?'Lectures':current.kind==='pdfs'?'PDF Reports':current.kind==='images'?'Image Reports':'Video Reports';
 const unit=()=>current.kind==='pdfs'?'PDF':current.kind==='images'?'image':'video';
 function top(){
   const h=current.host; h.querySelectorAll('video').forEach(v=>{v.pause();v.removeAttribute('src');v.load()}); h.replaceChildren(el('h1',title()));
@@ -270,5 +270,51 @@ function showItem(){
   h.append(actions);
 
 }
+
+/* Curated lecture catalog: production clips are deliberately not included. */
+const LECTURES = [{
+  id:'16Ca-kSnObhavwNn1TbyrBWXra85_6bgx',
+  name:'PLASS Tutorial Restaurant Simulator.mp4',
+  title:'PLASS Restaurant Simulator — Application Tutorial & Business Analysis',
+  description:'Learn how to navigate and use the PLASS Restaurant Simulator, then examine simulated restaurant operations, financial performance, workforce management, operating expenses, financing and long-term sustainability in the context of real-world restaurant management.',
+  poster:'restaurant.jpg',
+  topics:['Application tutorial','Business simulation analysis','Real-world business insights']
+}];
+function lectureDuration(seconds){
+  if(!Number.isFinite(seconds)||seconds<=0)return '';
+  const mins=Math.floor(seconds/60),secs=Math.floor(seconds%60);
+  return mins+' min '+String(secs).padStart(2,'0')+' sec';
+}
+function showLectures(){
+  const h=top();
+  for(const f of LECTURES){
+    const card=el('article',undefined,'card lecture-card');
+    const poster=el('img',undefined,'lecture-poster');poster.src=f.poster;poster.alt='The Willow Kitchen & Grill dining room';
+    const body=el('div',undefined,'lecture-body');
+    body.append(el('h2',f.title),el('p',f.description),button('Watch Lecture',()=>showLecture(f),'primary lecture-watch'));
+    card.append(poster,body);h.append(card);
+  }
+}
+function showLecture(f){
+  if(!current||current.kind!=='lectures')return;
+  const h=top();h.append(button('‹ All lectures',showLectures));
+  const card=el('article',undefined,'card lecture-card');
+  const body=el('div',undefined,'lecture-body');
+  body.append(el('h2',f.title),el('p',f.description));
+  const stage=el('div',undefined,'rm-stage');
+  const exit=button('Exit full screen',closeFull,'rm-exit');exit.hidden=true;
+  const video=el('video');video.controls=true;video.preload='metadata';video.playsInline=true;video.poster=f.poster;
+  const duration=el('p','', 'muted lecture-duration');duration.hidden=true;
+  video.onloadedmetadata=()=>{const d=lectureDuration(video.duration);if(d){duration.textContent=d;duration.hidden=false}};
+  video.onerror=()=>{if(!video.isConnected)return;const frame=el('iframe');frame.title=f.title;frame.src=preview(f);frame.allowFullscreen=true;frame.allow='autoplay; fullscreen';video.replaceWith(frame)};
+  video.src=media(f);
+  stage.append(video,exit);body.append(stage,duration);
+  const actions=el('div',undefined,'rm-actions');
+  actions.append(button('Full Screen Landscape',()=>full(stage),'primary'),pdfLink(f,'Download Video',download(f)),pdfLink(f,'Open in Google Drive','https://drive.google.com/file/d/'+encodeURIComponent(f.id)+'/view'));
+  body.append(actions,el('h3','Lecture topics'));
+  const topics=el('ol',undefined,'lecture-topics');for(const topic of f.topics)topics.append(el('li',topic));body.append(topics);
+  card.append(body);h.append(card);
+}
+
 window.restaurantMedia={start,dispose};
 })();
