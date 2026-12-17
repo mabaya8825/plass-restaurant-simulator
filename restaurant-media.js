@@ -50,7 +50,7 @@ function folderDescription(stack){
   const folder=stack.at(-1);
   const path=stack.slice(1).map(f=>f.name).join('/');
   const entry=current.descriptions?.get(reportKey(path))||current.descriptions?.get(reportKey(folder.name));
-  return {title:entry?.title||titleCase(folder.name),description:entry?.description||''};
+  return folder.virtualPDF?pdfInfo(folder.virtualPDF,stack.slice(0,-1)):{title:entry?.title||titleCase(folder.name),description:entry?.description||''};
 }
 function folderPath(stack){return stack.slice(1).map((_,i)=>folderDescription(stack.slice(0,i+2)).title).join(' / ')}
 
@@ -143,7 +143,8 @@ async function openFolder(stack){
   closeFull();const run=++session, signal=cancelRequest();current.stack=stack;
   const h=top();folderBar(h,stack);h.append(el('p','Loading folder…','muted'));
   try{
-    const items=await list(stack.at(-1),signal);if(!valid(run))return;
+    const leaf=stack.at(-1);
+    const items=leaf.virtualPDF?[leaf.virtualPDF]:await list(leaf,signal);if(!valid(run))return;
     current.items=items;current.files=items.filter(f=>f.mimeType!==FOLDER&&typeMatch(f,current.kind));current.index=0;
     if(current.kind==='pdfs')showPDFs();
     else if(current.files.length&&!items.some(f=>f.mimeType===FOLDER))showItem();
@@ -212,14 +213,17 @@ function showPDFs(){
   closeFull();const {stack,items,files}=current;
   const h=top();folderBar(h,stack);
   const folders=items.filter(f=>f.mimeType===FOLDER),rows=el('div',undefined,'rm-toc');
+  const atRoot=stack.length===1;
+  if(atRoot)for(const f of files)folders.push({id:'virtual:'+f.id,name:f.name.replace(/\.pdf$/i,''),virtualPDF:f});
+  folders.sort((a,b)=>sort.compare(folderDescription([...stack,a]).title,folderDescription([...stack,b]).title));
   for(const folder of folders){
     const b=button(undefined,()=>openFolder([...stack,folder]),'rm-folder');
     const info=folderDescription([...stack,folder]),copy=el('div',undefined,'rm-folder-copy');
     copy.append(el('strong',info.title));if(info.description)copy.append(el('span',info.description,'rm-folder-description'));
     b.append(copy,el('span','›','rm-arrow'));rows.append(b);
   }
-  for(const f of files){
-    const info=pdfInfo(f,stack),card=el('article',undefined,'rm-pdf-card'),cover=el('div',undefined,'rm-pdf-cover');
+  for(const f of atRoot?[]:files){
+    const info=pdfInfo(f,stack.at(-1).virtualPDF?stack.slice(0,-1):stack),card=el('article',undefined,'rm-pdf-card'),cover=el('div',undefined,'rm-pdf-cover');
     const mark=el('span','PDF','rm-pdf-mark');mark.setAttribute('aria-hidden','true');
     cover.append(mark,el('span','PLASS Restaurant Simulator','rm-pdf-brand'));
     const body=el('div',undefined,'rm-pdf-body');
