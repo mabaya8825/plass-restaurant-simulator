@@ -285,35 +285,47 @@ function lectureDuration(seconds){
   const mins=Math.floor(seconds/60),secs=Math.floor(seconds%60);
   return mins+' min '+String(secs).padStart(2,'0')+' sec';
 }
+
 function showLectures(){
+  if(!current||current.kind!=='lectures')return;
   const h=top();
   for(const f of LECTURES){
     const card=el('article',undefined,'card lecture-card');
-    const poster=el('img',undefined,'lecture-poster');poster.src=f.poster;poster.alt='The Willow Kitchen & Grill dining room';
     const body=el('div',undefined,'lecture-body');
-    body.append(el('h2',f.title),el('p',f.description),button('Watch Lecture',()=>showLecture(f),'primary lecture-watch'));
-    card.append(poster,body);h.append(card);
+    body.append(el('h2',f.title));
+    const stage=el('div',undefined,'rm-stage');
+    const exit=button('Exit full screen',closeFull,'rm-exit');exit.hidden=true;
+    const video=el('video');video.controls=true;video.preload='auto';video.playsInline=true;video.poster=f.poster;
+    video.setAttribute('aria-label',f.title);
+    const status=el('p','Loading video… Playback will start automatically if your browser allows it.','lecture-status');
+    status.setAttribute('role','status');
+    const duration=el('p','', 'muted lecture-duration');duration.hidden=true;
+    const message=text=>{if(video.isConnected)status.textContent=text};
+    video.onloadedmetadata=()=>{const d=lectureDuration(video.duration);if(d){duration.textContent=d;duration.hidden=false}};
+    video.oncanplay=()=>{if(video.paused)message('Press the play button on the video to start.')};
+    video.onplaying=()=>message('Playing lecture');
+    video.onwaiting=()=>message('Buffering video…');
+    video.onpause=()=>{if(!video.ended)message('Paused — press play on the video to continue.')};
+    video.onended=()=>message('Lecture complete.');
+    video.onerror=()=>{
+      if(!video.isConnected)return;
+      const frame=el('iframe');frame.title=f.title;frame.src=preview(f);frame.allowFullscreen=true;frame.allow='autoplay; fullscreen';
+      status.textContent='Loading Google Drive video player… Press play in the video when it is ready.';
+      video.replaceWith(frame);
+      frame.onload=()=>{if(frame.isConnected)status.textContent='Press play inside the video player to begin.'};
+    };
+    stage.append(video,exit);body.append(stage,status,duration);
+    const actions=el('div',undefined,'rm-actions');
+    actions.append(button('Full Screen Landscape',()=>full(stage),'primary'),pdfLink(f,'Download Video',download(f)),pdfLink(f,'Open in Google Drive','https://drive.google.com/file/d/'+encodeURIComponent(f.id)+'/view'));
+    body.append(actions,el('p',f.description),el('h3','Lecture topics'));
+    const topics=el('ol',undefined,'lecture-topics');for(const topic of f.topics)topics.append(el('li',topic));body.append(topics);
+    card.append(body);h.append(card);
+    video.src=media(f);
+    if(f===LECTURES[0]){
+      const attempt=video.play();
+      if(attempt&&typeof attempt.catch==='function')attempt.catch(()=>{if(!video.error)message('Press the play button on the video to start.')});
+    }
   }
-}
-function showLecture(f){
-  if(!current||current.kind!=='lectures')return;
-  const h=top();h.append(button('‹ All lectures',showLectures));
-  const card=el('article',undefined,'card lecture-card');
-  const body=el('div',undefined,'lecture-body');
-  body.append(el('h2',f.title),el('p',f.description));
-  const stage=el('div',undefined,'rm-stage');
-  const exit=button('Exit full screen',closeFull,'rm-exit');exit.hidden=true;
-  const video=el('video');video.controls=true;video.preload='metadata';video.playsInline=true;video.poster=f.poster;
-  const duration=el('p','', 'muted lecture-duration');duration.hidden=true;
-  video.onloadedmetadata=()=>{const d=lectureDuration(video.duration);if(d){duration.textContent=d;duration.hidden=false}};
-  video.onerror=()=>{if(!video.isConnected)return;const frame=el('iframe');frame.title=f.title;frame.src=preview(f);frame.allowFullscreen=true;frame.allow='autoplay; fullscreen';video.replaceWith(frame)};
-  video.src=media(f);
-  stage.append(video,exit);body.append(stage,duration);
-  const actions=el('div',undefined,'rm-actions');
-  actions.append(button('Full Screen Landscape',()=>full(stage),'primary'),pdfLink(f,'Download Video',download(f)),pdfLink(f,'Open in Google Drive','https://drive.google.com/file/d/'+encodeURIComponent(f.id)+'/view'));
-  body.append(actions,el('h3','Lecture topics'));
-  const topics=el('ol',undefined,'lecture-topics');for(const topic of f.topics)topics.append(el('li',topic));body.append(topics);
-  card.append(body);h.append(card);
 }
 
 window.restaurantMedia={start,dispose};
