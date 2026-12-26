@@ -6,7 +6,7 @@
   "scope": "./",
   "display": "standalone",
   "background_color": "#f6f8f5",
-  "theme_color": "#487365",
+  "theme_color": "#335749",
   "description": "Explore a fictional upscale restaurant: receipts, employees, assets, payroll, loans and financial history.",
   "icons": [
     {
